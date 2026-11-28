@@ -49,7 +49,10 @@
       cursor: pointer;
     }
 
-    button:disabled { opacity: .5; cursor: not-allowed; }
+    button:disabled {
+      opacity: .5;
+      cursor: not-allowed;
+    }
 
     .position {
       border: 1px solid #e0e5ed;
@@ -115,12 +118,13 @@
   </main>
 
   <script>
-    // S// SUPABASE CONNECTION
-const SUPABASE_URL =
-  "https://xcbcakrxprbdhrnanofh.supabase.co";
+    // SUPABASE CONNECTION
+    const SUPABASE_URL =
+      "https://xcbcakrxprbdhrnanofh.supabase.co";
 
-const SUPABASE_KEY =
-  "sb_publishable_OjvWhO1dJdqmcENKNedZFw_AXsM6VCW";
+    const SUPABASE_KEY =
+      "sb_publishable_OjvWhO1dJdqmcENKNedZFw_AXsM6VCW";
+
     const db = window.supabase.createClient(
       SUPABASE_URL,
       SUPABASE_KEY
@@ -148,13 +152,13 @@ const SUPABASE_KEY =
         return;
       }
 
-      const startButton = document.getElementById("startButton");
+      const startButton =
+        document.getElementById("startButton");
 
       startButton.disabled = true;
       showMessage("Loading ballot...");
 
       try {
-
         const { data: positions, error: pError } = await db
           .from("positions")
           .select("id, name, display_order")
@@ -184,7 +188,6 @@ const SUPABASE_KEY =
         ballot.innerHTML = "";
 
         positions.forEach(position => {
-
           const box = document.createElement("div");
           box.className = "position";
 
@@ -193,7 +196,8 @@ const SUPABASE_KEY =
           box.appendChild(heading);
 
           const positionCandidates = candidates.filter(
-            candidate => candidate.position_id === position.id
+            candidate =>
+              candidate.position_id === position.id
           );
 
           if (positionCandidates.length === 0) {
@@ -203,7 +207,6 @@ const SUPABASE_KEY =
           }
 
           positionCandidates.forEach(candidate => {
-
             const label = document.createElement("label");
             label.className = "candidate";
 
@@ -228,11 +231,10 @@ const SUPABASE_KEY =
           .classList.remove("hidden");
 
         showMessage(
-          "Ballot loaded. Select one candidate for each position."
+          "Ballot loaded. Select one candidate for every position."
         );
 
       } catch (error) {
-
         console.error("Ballot loading error:", error);
 
         showMessage(
@@ -252,9 +254,10 @@ const SUPABASE_KEY =
       const choices = [];
 
       for (const position of activePositions) {
-
         const selected = document.querySelector(
-          'input[name="position_' + position.id + '"]:checked'
+          'input[name="position_' +
+          position.id +
+          '"]:checked'
         );
 
         if (!selected) {
@@ -268,53 +271,49 @@ const SUPABASE_KEY =
         choices.push(selected.value);
       }
 
-      const button = document.getElementById("submitButton");
+      const button =
+        document.getElementById("submitButton");
 
-      
-button.disabled = true;
-showMessage("Submitting your vote...");
+      button.disabled = true;
+      showMessage("Submitting your vote...");
 
-try {
+      try {
+        const { data, error } = await db.rpc(
+          "cast_secret_ballot",
+          {
+            p_code: votingCode,
+            p_candidate_ids: choices
+          }
+        );
 
-  const isTestCode =
-    votingCode.trim() === "MITENGO-TEST-ONLY-2026";
+        if (error) throw error;
 
-  const { data, error } = await db.rpc(
-    "cast_secret_ballot",
-    {
-      p_code: votingCode,
-      p_candidate_ids: choices,
-     
-    }
-  );
+        if (!data || data.success !== true) {
+          throw new Error("Vote was not accepted.");
+        }
 
-  if (error) throw error;
+        document.getElementById("ballotSection")
+          .classList.add("hidden");
 
-  if (!data || data.success !== true) {
-    throw new Error("Vote was not accepted.");
-  }
+        document.getElementById("votingCode").value = "";
+        votingCode = "";
 
-  document.getElementById("ballotSection")
-    .classList.add("hidden");
+        showMessage(
+          "Thank you. Your vote has been recorded successfully."
+        );
 
-  document.getElementById("votingCode").value = "";
+      } catch (error) {
+        console.error("Voting error:", error);
 
-  votingCode = "";
+        showMessage(
+          "Your vote was not accepted: " + error.message,
+          true
+        );
 
-  showMessage(
-    isTestCode
-      ? "TEST VOTE RECORDED SUCCESSFULLY."
-      : "Thank you. Your vote has been recorded successfully."
-  );
+        button.disabled = false;
+      }
+    };
 
-} catch (error) {
-
-  console.error("Voting error:", error);
-
-  showMessage(
-    "Your vote was not accepted: " + error.message,
-    true
-  );
-
-  button.disabled = false;
-}
+  </script>
+</body>
+</html>
