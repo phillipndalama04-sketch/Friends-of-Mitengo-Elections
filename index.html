@@ -270,49 +270,51 @@ const SUPABASE_KEY =
 
       const button = document.getElementById("submitButton");
 
-      button.disabled = true;
-      showMessage("Submitting your vote...");
+      
+button.disabled = true;
+showMessage("Submitting your vote...");
 
-      try {
+try {
 
-        const { data, error } = await db.rpc(
-          "cast_secret_ballot",
-          {
-            p_code: votingCode,
-            p_candidate_ids: choices
-          }
-        );
+  const isTestCode =
+    votingCode.trim() === "MITENGO-TEST-ONLY-2026";
 
-        if (error) throw error;
+  const { data, error } = await db.rpc(
+    "cast_secret_ballot",
+    {
+      p_code: votingCode,
+      p_candidate_ids: choices,
+      p_is_test: isTestCode
+    }
+  );
 
-        if (!data || data.success !== true) {
-          throw new Error("Vote was not accepted.");
-        }
+  if (error) throw error;
 
-        document.getElementById("ballotSection")
-          .classList.add("hidden");
+  if (!data || data.success !== true) {
+    throw new Error("Vote was not accepted.");
+  }
 
-        document.getElementById("votingCode").value = "";
+  document.getElementById("ballotSection")
+    .classList.add("hidden");
 
-        votingCode = "";
+  document.getElementById("votingCode").value = "";
 
-        showMessage(
-          "Thank you. Your vote has been recorded successfully."
-        );
+  votingCode = "";
 
-      } catch (error) {
+  showMessage(
+    isTestCode
+      ? "TEST VOTE RECORDED SUCCESSFULLY."
+      : "Thank you. Your vote has been recorded successfully."
+  );
 
-        console.error("Voting error:", error);
+} catch (error) {
 
-        showMessage(
-          "Your vote was not accepted: " + error.message,
-          true
-        );
+  console.error("Voting error:", error);
 
-        button.disabled = false;
-      }
-    };
+  showMessage(
+    "Your vote was not accepted: " + error.message,
+    true
+  );
 
-  </script>
-</body>
-</html>
+  button.disabled = false;
+}
