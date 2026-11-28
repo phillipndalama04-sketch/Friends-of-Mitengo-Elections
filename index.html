@@ -4,8 +4,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Friends of Mitengo Elections</title>
+  <title>Friends of Mitengo Elections 2026</title>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
   <style>
     body {
       font-family: Arial, sans-serif;
@@ -14,6 +16,7 @@
       padding: 20px;
       color: #17243a;
     }
+
     .container {
       max-width: 650px;
       margin: 30px auto;
@@ -22,10 +25,12 @@
       border-radius: 14px;
       box-shadow: 0 3px 15px #00000012;
     }
+
     h1, h2 { text-align: center; }
     h1 { color: #123d70; }
     .subtitle { text-align: center; color: #667085; }
-    input, select, button {
+
+    input, button {
       width: 100%;
       padding: 13px;
       margin: 8px 0;
@@ -33,7 +38,9 @@
       border-radius: 7px;
       font-size: 16px;
     }
-    input, select { border: 1px solid #ccd3df; }
+
+    input { border: 1px solid #ccd3df; }
+
     button {
       border: 0;
       background: #1456a0;
@@ -41,33 +48,55 @@
       font-weight: bold;
       cursor: pointer;
     }
+
     button:disabled { opacity: .5; cursor: not-allowed; }
+
     .position {
       border: 1px solid #e0e5ed;
       padding: 15px;
       margin: 15px 0;
       border-radius: 9px;
     }
+
     .candidate {
       display: block;
       padding: 8px 0;
     }
+
     .candidate input { width: auto; }
     .hidden { display: none; }
-    #message { text-align: center; font-weight: bold; }
-    footer { text-align: center; color: #667085; font-size: 13px; }
+
+    #message {
+      text-align: center;
+      font-weight: bold;
+      overflow-wrap: anywhere;
+    }
+
+    footer {
+      text-align: center;
+      color: #667085;
+      font-size: 13px;
+    }
   </style>
 </head>
+
 <body>
   <main class="container">
+
     <h1>FRIENDS OF MITENGO</h1>
     <h2>ELECTIONS 2026</h2>
     <p class="subtitle">Official Voting Portal</p>
 
     <section id="codeSection">
       <label for="votingCode">Enter your voting code</label>
-      <input id="votingCode" type="password"
-             placeholder="Enter your secret code">
+
+      <input
+        id="votingCode"
+        type="password"
+        placeholder="Enter your secret code"
+        autocomplete="off"
+      >
+
       <button id="startButton">Continue to Voting</button>
     </section>
 
@@ -78,12 +107,20 @@
     </section>
 
     <p id="message" role="status"></p>
-    <footer>Your vote is confidential. Vote only once.</footer>
+
+    <footer>
+      Your vote is confidential. Vote only once.
+    </footer>
+
   </main>
 
   <script>
-    const SUPABASE_URL = "xcbcakrxprbdhrnanofh";
-    const SUPABASE_KEY = "YOUR_PUBLISHABLE_KEY";
+    // SUPABASE CONNECTION
+    const SUPABASE_URL =
+      "https://xcbcakrxprbdhrnanofh.supabase.co";
+
+    const SUPABASE_KEY =
+      "Psb_publishable_OjvWhO1dJdqmcENKNedZFw_AXsM6VCW";
 
     const db = window.supabase.createClient(
       SUPABASE_URL,
@@ -100,52 +137,74 @@
       message.style.color = error ? "#b42318" : "#16803c";
     }
 
+    // LOAD BALLOT
     document.getElementById("startButton").onclick = async () => {
-      votingCode = document.getElementById("votingCode").value.trim();
+
+      votingCode = document
+        .getElementById("votingCode")
+        .value.trim();
 
       if (!votingCode) {
         showMessage("Please enter your voting code.", true);
         return;
       }
 
+      const startButton = document.getElementById("startButton");
+
+      startButton.disabled = true;
       showMessage("Loading ballot...");
 
-      const { data: positions, error: pError } = await db
-        .from("positions")
-        .select("id, name, display_order")
-        .eq("is_active", true)
-        .order("display_order");
+      try {
 
-      if (pError || !positions || positions.length === 0) {
-        showMessage("Unable to load positions. Please contact the election administrator.", true);
-        return;
-      }
+        const { data: positions, error: pError } = await db
+          .from("positions")
+          .select("id, name, display_order")
+          .eq("is_active", true)
+          .order("display_order");
 
-      const { data: candidates, error: cError } = await db
-        .from("candidates")
-        .select("id, position_id, name, display_order")
-        .order("display_order");
+        if (pError) throw pError;
 
-      if (cError || !candidates) {
-        showMessage("Unable to load candidates. Please contact the election administrator.", true);
-        return;
-      }
+        if (!positions || positions.length === 0) {
+          throw new Error("No active positions found.");
+        }
 
-      activePositions = positions;
-      const ballot = document.getElementById("positions");
-      ballot.innerHTML = "";
+        const { data: candidates, error: cError } = await db
+          .from("candidates")
+          .select("id, position_id, name, display_order")
+          .order("display_order");
 
-      positions.forEach(position => {
-        const box = document.createElement("div");
-        box.className = "position";
+        if (cError) throw cError;
 
-        const heading = document.createElement("h3");
-        heading.textContent = position.name;
-        box.appendChild(heading);
+        if (!candidates || candidates.length === 0) {
+          throw new Error("No candidates found.");
+        }
 
-        candidates
-          .filter(c => c.position_id === position.id)
-          .forEach(candidate => {
+        activePositions = positions;
+
+        const ballot = document.getElementById("positions");
+        ballot.innerHTML = "";
+
+        positions.forEach(position => {
+
+          const box = document.createElement("div");
+          box.className = "position";
+
+          const heading = document.createElement("h3");
+          heading.textContent = position.name;
+          box.appendChild(heading);
+
+          const positionCandidates = candidates.filter(
+            candidate => candidate.position_id === position.id
+          );
+
+          if (positionCandidates.length === 0) {
+            throw new Error(
+              "No candidates found for " + position.name
+            );
+          }
+
+          positionCandidates.forEach(candidate => {
+
             const label = document.createElement("label");
             label.className = "candidate";
 
@@ -153,31 +212,57 @@
             radio.type = "radio";
             radio.name = "position_" + position.id;
             radio.value = candidate.id;
-            radio.required = true;
 
             label.appendChild(radio);
             label.append(" " + candidate.name);
+
             box.appendChild(label);
           });
 
-        ballot.appendChild(box);
-      });
+          ballot.appendChild(box);
+        });
 
-      document.getElementById("codeSection").classList.add("hidden");
-      document.getElementById("ballotSection").classList.remove("hidden");
-      showMessage("Please select one candidate for each position.");
+        document.getElementById("codeSection")
+          .classList.add("hidden");
+
+        document.getElementById("ballotSection")
+          .classList.remove("hidden");
+
+        showMessage(
+          "Ballot loaded. Select one candidate for each position."
+        );
+
+      } catch (error) {
+
+        console.error("Ballot loading error:", error);
+
+        showMessage(
+          "Unable to load ballot: " + error.message,
+          true
+        );
+
+      } finally {
+        startButton.disabled = false;
+      }
     };
 
+
+    // SUBMIT VOTE
     document.getElementById("submitButton").onclick = async () => {
+
       const choices = [];
 
       for (const position of activePositions) {
+
         const selected = document.querySelector(
           'input[name="position_' + position.id + '"]:checked'
         );
 
         if (!selected) {
-          showMessage("Please select a candidate for every position.", true);
+          showMessage(
+            "Please select a candidate for every position.",
+            true
+          );
           return;
         }
 
@@ -185,25 +270,50 @@
       }
 
       const button = document.getElementById("submitButton");
+
       button.disabled = true;
       showMessage("Submitting your vote...");
 
-      const { data, error } = await db.rpc("cast_secret_ballot", {
-        p_code: votingCode,
-        p_candidate_ids: choices
-      });
+      try {
 
-      if (error || !data || data.success !== true) {
-        showMessage("Your vote was not accepted. Check your code or contact the administrator.", true);
+        const { data, error } = await db.rpc(
+          "cast_secret_ballot",
+          {
+            p_code: votingCode,
+            p_candidate_ids: choices
+          }
+        );
+
+        if (error) throw error;
+
+        if (!data || data.success !== true) {
+          throw new Error("Vote was not accepted.");
+        }
+
+        document.getElementById("ballotSection")
+          .classList.add("hidden");
+
+        document.getElementById("votingCode").value = "";
+
+        votingCode = "";
+
+        showMessage(
+          "Thank you. Your vote has been recorded successfully."
+        );
+
+      } catch (error) {
+
+        console.error("Voting error:", error);
+
+        showMessage(
+          "Your vote was not accepted: " + error.message,
+          true
+        );
+
         button.disabled = false;
-        return;
       }
-
-      document.getElementById("ballotSection").classList.add("hidden");
-      document.getElementById("votingCode").value = "";
-      votingCode = "";
-      showMessage("Thank you. Your vote has been recorded successfully.");
     };
+
   </script>
 </body>
 </html>
