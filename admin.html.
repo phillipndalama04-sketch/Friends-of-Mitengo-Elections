@@ -1,0 +1,312 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard - Friends of Mitengo Elections 2026</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f3f5f8;
+      margin: 0;
+      padding: 20px;
+      color: #222;
+    }
+    .container {
+      max-width: 950px;
+      margin: 25px auto;
+    }
+    .panel {
+      background: white;
+      padding: 24px;
+      border-radius: 12px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 10px #00000012;
+    }
+    h1, h2 { color: #173d2c; }
+    input, button {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 12px;
+      margin: 8px 0;
+      border-radius: 7px;
+      font-size: 16px;
+    }
+    input { border: 1px solid #ccc; }
+    button {
+      border: none;
+      background: #176b42;
+      color: white;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    button:hover { background: #105333; }
+    .logout { background: #a52b2b; }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 15px;
+    }
+    .stat {
+      background: #eaf4ee;
+      padding: 18px;
+      border-radius: 9px;
+    }
+    .number {
+      font-size: 28px;
+      font-weight: bold;
+      color: #176b42;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 12px;
+    }
+    th, td {
+      padding: 11px;
+      border-bottom: 1px solid #ddd;
+      text-align: left;
+    }
+    th { background: #eaf4ee; }
+    .hidden { display: none; }
+    #message { color: #a52b2b; }
+    .table-wrap { overflow-x: auto; }
+  </style>
+</head>
+
+<body>
+<div class="container">
+
+  <div class="panel">
+    <h1>Friends of Mitengo Elections 2026</h1>
+    <h2>Administrator Dashboard</h2>
+    <p>Secure access for authorised election administrators.</p>
+  </div>
+
+  <div class="panel" id="loginPanel">
+    <h2>Admin Login</h2>
+    <form id="loginForm">
+      <input
+        type="email"
+        id="email"
+        placeholder="Admin email address"
+        required
+      >
+      <input
+        type="password"
+        id="password"
+        placeholder="Password"
+        required
+      >
+      <button type="submit">Login</button>
+    </form>
+    <p id="message"></p>
+  </div>
+
+  <div id="dashboard" class="hidden">
+
+    <div class="panel">
+      <h2>Election Overview</h2>
+      <p id="adminEmail"></p>
+
+      <div class="stats">
+        <div class="stat">
+          <p>Real Vote Selections</p>
+          <div class="number" id="realTotal">0</div>
+        </div>
+
+        <div class="stat">
+          <p>Test Vote Selections</p>
+          <div class="number" id="testTotal">0</div>
+        </div>
+      </div>
+
+      <button id="refreshButton">Refresh Results</button>
+      <button class="logout" id="logoutButton">Logout</button>
+      <p id="resultMessage"></p>
+    </div>
+
+    <div class="panel">
+      <h2>Results by Position</h2>
+      <div id="resultsArea">Loading results...</div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const SUPABASE_URL =
+  "https://xcbcakrxprbdhrnanofh.supabase.co";
+
+const SUPABASE_KEY =
+  "sb_publishable_OjvWhO1dJdqmcENKNedZFw_AXsM6VCW";
+
+const db = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+const loginPanel = document.getElementById("loginPanel");
+const dashboard = document.getElementById("dashboard");
+const message = document.getElementById("message");
+
+function showLogin() {
+  loginPanel.classList.remove("hidden");
+  dashboard.classList.add("hidden");
+}
+
+function showDashboard(email) {
+  loginPanel.classList.add("hidden");
+  dashboard.classList.remove("hidden");
+  document.getElementById("adminEmail").textContent =
+    "Logged in as: " + email;
+}
+
+async function loadResults() {
+  const resultMessage = document.getElementById("resultMessage");
+  const resultsArea = document.getElementById("resultsArea");
+
+  resultMessage.textContent = "Loading results...";
+  resultsArea.textContent = "Loading results...";
+
+  const { data, error } = await db.rpc("get_admin_results");
+
+  if (error) {
+    resultMessage.textContent = "Unable to load results: " + error.message;
+    resultsArea.textContent = "Results could not be loaded.";
+    return;
+  }
+
+  let realTotal = 0;
+  let testTotal = 0;
+
+  data.forEach(row => {
+    realTotal += Number(row.real_votes || 0);
+    testTotal += Number(row.test_votes || 0);
+  });
+
+  document.getElementById("realTotal").textContent = realTotal;
+  document.getElementById("testTotal").textContent = testTotal;
+
+  resultsArea.replaceChildren();
+
+  const groups = new Map();
+
+  data.forEach(row => {
+    if (!groups.has(row.position_name)) {
+      groups.set(row.position_name, []);
+    }
+    groups.get(row.position_name).push(row);
+  });
+
+  groups.forEach((candidates, position) => {
+    const heading = document.createElement("h3");
+    heading.textContent = position;
+    resultsArea.appendChild(heading);
+
+    const wrapper = document.createElement("div");
+    wrapper.className = "table-wrap";
+
+    const table = document.createElement("table");
+    const thead = document.createElement("thead");
+    const headerRow = document.createElement("tr");
+
+    ["Candidate", "Real Votes", "Test Votes"].forEach(label => {
+      const th = document.createElement("th");
+      th.textContent = label;
+      headerRow.appendChild(th);
+    });
+
+    thead.appendChild(headerRow);
+    table.appendChild(thead);
+
+    const tbody = document.createElement("tbody");
+
+    candidates.forEach(candidate => {
+      const tr = document.createElement("tr");
+
+      [
+        candidate.candidate_name,
+        candidate.real_votes,
+        candidate.test_votes
+      ].forEach(value => {
+        const td = document.createElement("td");
+        td.textContent = String(value ?? 0);
+        tr.appendChild(td);
+      });
+
+      tbody.appendChild(tr);
+    });
+
+    table.appendChild(tbody);
+    wrapper.appendChild(table);
+    resultsArea.appendChild(wrapper);
+  });
+
+  resultMessage.textContent = "Results updated successfully.";
+}
+
+document.getElementById("loginForm")
+  .addEventListener("submit", async event => {
+    event.preventDefault();
+    message.textContent = "Checking login...";
+
+    const email = document.getElementById("email").value.trim();
+    const password = document.getElementById("password").value;
+
+    const { data, error } = await db.auth.signInWithPassword({
+      email,
+      password
+    });
+
+    if (error) {
+      message.textContent = "Login failed. Check your email and password.";
+      return;
+    }
+
+    const { data: check, error: checkError } =
+      await db.rpc("is_admin");
+
+    if (checkError || check !== true) {
+      await db.auth.signOut();
+      message.textContent = "Access denied. You are not an authorised admin.";
+      return;
+    }
+
+    showDashboard(data.user.email);
+    await loadResults();
+  });
+
+document.getElementById("refreshButton")
+  .addEventListener("click", loadResults);
+
+document.getElementById("logoutButton")
+  .addEventListener("click", async () => {
+    await db.auth.signOut();
+    showLogin();
+    message.textContent = "You have logged out.";
+  });
+
+async function checkExistingSession() {
+  const { data } = await db.auth.getSession();
+
+  if (!data.session) return;
+
+  const { data: check, error } = await db.rpc("is_admin");
+
+  if (error || check !== true) {
+    await db.auth.signOut();
+    showLogin();
+    return;
+  }
+
+  showDashboard(data.session.user.email);
+  await loadResults();
+}
+
+checkExistingSession();
+</script>
+</body>
+</html>
