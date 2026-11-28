@@ -128,6 +128,19 @@
       <p id="resultMessage"></p>
     </div>
 
+
+    <div class="panel">
+      <h2>Election Controls</h2>
+      <p><strong>Election:</strong> <span id="electionName">Loading...</span></p>
+      <p><strong>Date:</strong> <span id="electionDate">—</span></p>
+      <p><strong>Voting hours:</strong> <span id="electionHours">—</span> (Malawi time)</p>
+      <p><strong>Status:</strong> <span id="electionStatus">Checking...</span></p>
+      <button id="openElectionButton" type="button">OPEN ELECTION</button>
+      <button id="closeElectionButton" class="logout" type="button">CLOSE ELECTION</button>
+      <button id="refreshElectionButton" type="button">Refresh Election Status</button>
+      <p id="electionMessage" role="status"></p>
+    </div>
+
     <div class="panel">
       <h2>Results by Position</h2>
       <div id="resultsArea">Loading results...</div>
@@ -162,6 +175,65 @@ function showDashboard(email) {
   dashboard.classList.remove("hidden");
   document.getElementById("adminEmail").textContent =
     "Logged in as: " + email;
+}
+
+
+async function loadElectionStatus() {
+  const msg = document.getElementById("electionMessage");
+  const { data, error } = await db.rpc("get_admin_election_status");
+
+  if (error) {
+    msg.textContent = "Unable to load election status: " + error.message;
+    return;
+  }
+
+  document.getElementById("electionName").textContent = data.election_name || "Election";
+  document.getElementById("electionDate").textContent = data.voting_date || "—";
+  document.getElementById("electionHours").textContent =
+    String(data.opening_time || "").slice(0, 5) + "–" +
+    String(data.closing_time || "").slice(0, 5);
+
+  const isOpen = data.is_open === true;
+  document.getElementById("electionStatus").textContent =
+    isOpen ? "OPEN — voting is enabled" : "CLOSED — voting is disabled";
+  document.getElementById("electionStatus").style.color =
+    isOpen ? "#176b42" : "#a52b2b";
+
+  document.getElementById("openElectionButton").disabled = isOpen;
+  document.getElementById("closeElectionButton").disabled = !isOpen;
+  msg.textContent = "Election status updated.";
+}
+
+async function changeElectionStatus(open) {
+  const msg = document.getElementById("electionMessage");
+  const button = document.getElementById(
+    open ? "openElectionButton" : "closeElectionButton"
+  );
+
+  if (!window.confirm(
+    open
+      ? "Are you sure you want to OPEN the election?"
+      : "Are you sure you want to CLOSE the election?"
+  )) return;
+
+  button.disabled = true;
+  msg.textContent = "Updating election status...";
+
+  const { data, error } = await db.rpc("set_election_status", {
+    p_open: open
+  });
+
+  if (error) {
+    msg.textContent = "Could not change election status: " + error.message;
+    await loadElectionStatus();
+    return;
+  }
+
+  msg.textContent = open
+    ? "Election opened successfully."
+    : "Election closed successfully.";
+
+  await loadElectionStatus();
 }
 
 async function loadResults() {
@@ -276,11 +348,24 @@ document.getElementById("loginForm")
     }
 
     showDashboard(data.user.email);
+    await loadElectionStatus();
     await loadResults();
   });
 
 document.getElementById("refreshButton")
-  .addEventListener("click", loadResults);
+  .addEventListener("click", async () => {
+    await loadElectionStatus();
+    await loadResults();
+  });
+
+document.getElementById("openElectionButton")
+  .addEventListener("click", () => changeElectionStatus(true));
+
+document.getElementById("closeElectionButton")
+  .addEventListener("click", () => changeElectionStatus(false));
+
+document.getElementById("refreshElectionButton")
+  .addEventListener("click", loadElectionStatus);
 
 document.getElementById("logoutButton")
   .addEventListener("click", async () => {
@@ -303,10 +388,17 @@ async function checkExistingSession() {
   }
 
   showDashboard(data.session.user.email);
+  await loadElectionStatus();
   await loadResults();
 }
 
 checkExistingSession();
+
+// Refresh status periodically; the server automatically marks the election closed at closing time.
+window.setInterval(async () => {
+  const { data } = await db.auth.getSession();
+  if (data.session) await loadElectionStatus();
+}, 30000);
 </script>
 </body>
 </html>
