@@ -106,7 +106,7 @@
     <section id="ballotSection" class="hidden">
       <h2>Select Your Candidates</h2>
       <div id="positions"></div>
-      <button id="submitButton">Submit My Vote</button>
+      <button id="submitButton" disabled>Submit My Vote</button>
     </section>
 
     <p id="message" role="status"></p>
@@ -138,6 +138,18 @@
     function showMessage(text, error = false) {
       message.textContent = text;
       message.style.color = error ? "#b42318" : "#16803c";
+    }
+
+    // Keep Submit disabled until every active position has one selection.
+    function updateSubmitButtonState() {
+      const allSelected = activePositions.length > 0 &&
+        activePositions.every(position =>
+          document.querySelector(
+            'input[name="position_' + position.id + '"]:checked'
+          )
+        );
+
+      document.getElementById("submitButton").disabled = !allSelected;
     }
 
     // LOAD BALLOT
@@ -214,6 +226,7 @@
             radio.type = "radio";
             radio.name = "position_" + position.id;
             radio.value = candidate.id;
+            radio.addEventListener("change", updateSubmitButtonState);
 
             label.appendChild(radio);
             label.append(" " + candidate.name);
@@ -229,6 +242,8 @@
 
         document.getElementById("ballotSection")
           .classList.remove("hidden");
+
+        updateSubmitButtonState();
 
         showMessage(
           "Ballot loaded. Select one candidate for every position."
